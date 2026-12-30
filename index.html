@@ -1019,9 +1019,9 @@ function updateGpsLabel(placed){
   if(!gpsMarkerTop){ gpsLabelEl.style.display = 'none'; return; }
   projV.set(gpsMarkerTop.x, gpsMarkerTop.y, gpsMarkerTop.z).project(camera);
   if(projV.z > 1 || projV.z < -1){ gpsLabelEl.style.display = 'none'; return; }
-  var lx = (projV.x * 0.5 + 0.5) * viewW();
+  var _r=renderer.domElement.getBoundingClientRect(); var lx = _r.left + (projV.x * 0.5 + 0.5) * _r.width;
   lx = Math.min(Math.max(lx, 64), viewW() - 64);
-  var ly = (-projV.y * 0.5 + 0.5) * viewH();
+  var ly = _r.top + (-projV.y * 0.5 + 0.5) * _r.height;
   gpsLabelEl.style.display = 'block';
   gpsLabelEl.style.left = lx + 'px';
   gpsLabelEl.style.top = ly + 'px';
@@ -1497,9 +1497,9 @@ function updateLabels(){
   markers.forEach(function(m){
     projV.set(m.w.x, m.topY, m.w.z).project(camera);
     if(projV.z > 1 || projV.z < -1){ m.el.style.display = 'none'; return; }
-    var lx = (projV.x * 0.5 + 0.5) * viewW();
+    var _r=renderer.domElement.getBoundingClientRect(); var lx = _r.left + (projV.x * 0.5 + 0.5) * _r.width;
     lx = Math.min(Math.max(lx, 52), viewW() - 52);
-    var ly = (-projV.y * 0.5 + 0.5) * viewH();
+    var ly = _r.top + (-projV.y * 0.5 + 0.5) * _r.height;
     m.el.style.display = 'block';
     m.el.style.left = lx + 'px';
     m.el.style.top = ly + 'px';
@@ -1524,8 +1524,8 @@ function updateGridLabels(placed){
   gridLabels.forEach(function(g){
     projV.set(g.w.x, g.topY, g.w.z).project(camera);
     if(projV.z > 1 || projV.z < -1){ g.el.style.display = 'none'; return; }
-    var lx = (projV.x * 0.5 + 0.5) * viewW();
-    var ly = (-projV.y * 0.5 + 0.5) * viewH();
+    var _r=renderer.domElement.getBoundingClientRect(); var lx = _r.left + (projV.x * 0.5 + 0.5) * _r.width;
+    var ly = _r.top + (-projV.y * 0.5 + 0.5) * _r.height;
     if(lx < -20 || lx > viewW() + 20 || ly < -10 || ly > viewH() + 10){
       g.el.style.display = 'none'; return;
     }
@@ -1655,7 +1655,28 @@ function start(){
   document.getElementById('loading').style.display = 'none';
   animate();
 }
+window.__sm={worldOf:worldOf,yOf:yOf,camera:function(){return camera},makeMarker:makeMarker,refreshMarkers:refreshMarkers,markers:markers,scene:scene};
 })();
 </script>
-</body>
+<div id="sm" style="position:fixed;right:8px;bottom:8px;z-index:9999;background:rgba(20,20,20,.88);color:#fff;padding:10px;border-radius:10px;font:14px sans-serif;width:190px;font-size:13px">
+<b>共有マーキング</b> <button id="sm-toggle" style="float:right">閉じる</button><div id="sm-body">
+<input id="sm-pass" type="password" placeholder="合言葉" style="width:95%;margin:4px 0">
+<input id="sm-name" placeholder="名前（任意）" style="width:95%;margin:4px 0">
+<button id="sm-enter">入る</button> <button id="sm-mark" disabled>マーキング</button> <button id="sm-exit">退出する</button>
+<div id="sm-msg" style="margin-top:6px"></div><ul id="sm-list" style="margin:6px 0;padding-left:18px;max-height:160px;overflow:auto"></ul>
+<div style="font-size:11px">位置が送られるのはマーキングを押した時だけです。常時追跡はしません。</div></div></div>
+<script>
+const SB='https://enovxauvjzljzyszhluj.supabase.co',KEY='sb_publishable_Zxbuz1h0c9BVD16CLDvaqg_kXjrF4-e';
+const $=id=>document.getElementById(id);let pass='';
+async function rpc(fn,body){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r.json().catch(()=>null)}
+function cell(la,ln){const c=Math.floor((ln-120.545)/(3/(111.32*Math.cos(22.914*Math.PI/180)))),r=Math.floor((la-22.725)/(3/110.99));return (c>=0&&c<6&&r>=0&&r<14)?'ABCDEF'[c]+'-'+(r+1):'範囲外'}
+const seen=new Set(),pins=[];(function loop(){pins.forEach(pn=>{try{const w=window.__sm.worldOf(pn.lat,pn.lng),v=new THREE.Vector3(w.x,window.__sm.yOf(w.elev)+3.1,w.z).project(window.__sm.camera()),r=document.querySelector('canvas').getBoundingClientRect();pn.el.style.display=(v.z<1&&v.x>-1&&v.x<1&&v.y>-1&&v.y<1)?'block':'none';pn.el.style.left=(r.left+(v.x*.5+.5)*r.width)+'px';pn.el.style.top=(r.top+(-v.y*.5+.5)*r.height)+'px'}catch(e){}});requestAnimationFrame(loop)})();async function refresh(){const rows=await rpc('list_markers',{p:pass});const ids=new Set((rows||[]).map(m=>m.id));pins.filter(x=>!ids.has(x.id)).forEach(x=>{if(x.el)x.el.remove();if(x.mk){x.mk.el.remove();window.__sm.scene.remove(x.mk.g)}seen.delete(x.id)});for(let i=pins.length-1;i>=0;i--)if(!ids.has(pins[i].id))pins.splice(i,1);$('sm-list').innerHTML='';(rows||[]).forEach(m=>{const li=document.createElement('li');li.textContent=m.name+' '+m.cell;const mine=JSON.parse(localStorage.getItem('sm-mine')||'[]');if(true){const del=document.createElement('button');del.textContent='消す';del.style.marginLeft='6px';del.onclick=async()=>{await rpc('delete_marker',{p:pass,mid:m.id});const pin=pins.find(x=>x.id===m.id);if(pin){if(pin.el)pin.el.remove();if(pin.mk){pin.mk.el.remove();window.__sm.scene.remove(pin.mk.g)}}seen.delete(m.id);await refresh()};li.appendChild(del)}$('sm-list').appendChild(li);if(!seen.has(m.id)){seen.add(m.id);window.__sm.makeMarker({lat:m.lat,lon:m.lng,name:'📍'+m.name.replace(/[<>&]/g,''),sub:m.cell,cls:'main'});window.__sm.refreshMarkers();window.__sm.markers[window.__sm.markers.length-1].el.style.display='none';const lab=document.createElement('div');lab.textContent=m.name+' '+m.cell;lab.style.cssText='position:fixed;z-index:9998;background:#e65100;color:#fff;padding:2px 7px;border-radius:10px;font:12px sans-serif;transform:translate(-50%,-130%);pointer-events:none;white-space:nowrap';document.body.appendChild(lab);pins.push({id:m.id,lat:m.lat,lng:m.lng,el:lab,mk:window.__sm.markers[window.__sm.markers.length-1]});}
+})}
+function collapse(){ $('sm-body').style.display='none';$('sm-toggle').textContent='開く' } $('sm-exit').onclick=()=>{localStorage.removeItem('sm-pass');pass='';$('sm-mark').disabled=true;$('sm-msg').textContent='退出しました'};
+const saved=localStorage.getItem('sm-pass');if(saved){pass=saved;$('sm-pass').value=saved;rpc('check_pass',{p:pass}).then(async ok=>{if(ok){$('sm-mark').disabled=false;await refresh();collapse()}})}
+setInterval(()=>{if(pass)refresh()},10000);
+$('sm-toggle').onclick=()=>{const b=$('sm-body'),open=b.style.display!=='none';b.style.display=open?'none':'block';$('sm-toggle').textContent=open?'開く':'閉じる'};
+$('sm-enter').onclick=async()=>{pass=$('sm-pass').value;try{if(await rpc('check_pass',{p:pass})){$('sm-mark').disabled=false;localStorage.setItem('sm-pass',pass);$('sm-msg').textContent='入りました';await refresh();collapse()}else $('sm-msg').textContent='合言葉が違います'}catch(e){$('sm-msg').textContent='接続エラー'}};
+$('sm-mark').onclick=()=>{navigator.geolocation.getCurrentPosition(async pos=>{const la=pos.coords.latitude,ln=pos.coords.longitude;try{const added=await rpc('add_marker',{p:pass,n:$('sm-name').value,la,ln,c:cell(la,ln)});if(added&&added.id){const mine=JSON.parse(localStorage.getItem('sm-mine')||'[]');mine.push(added.id);localStorage.setItem('sm-mine',JSON.stringify(mine))}$('sm-msg').textContent='マーキングしました '+cell(la,ln);await refresh();collapse()}catch(e){$('sm-msg').textContent='保存エラー'}},()=>{$('sm-msg').textContent='位置情報が許可されていません'})};
+</script></body>
 </html>
