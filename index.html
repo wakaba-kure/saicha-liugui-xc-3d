@@ -1678,5 +1678,8 @@ setInterval(()=>{if(pass)refresh()},10000);
 $('sm-toggle').onclick=()=>{const b=$('sm-body'),open=b.style.display!=='none';b.style.display=open?'none':'block';$('sm-toggle').textContent=open?'開く':'閉じる'};
 $('sm-enter').onclick=async()=>{pass=$('sm-pass').value;try{if(await rpc('check_pass',{p:pass})){$('sm-mark').disabled=false;localStorage.setItem('sm-pass',pass);$('sm-msg').textContent='入りました';await refresh();collapse()}else $('sm-msg').textContent='合言葉が違います'}catch(e){$('sm-msg').textContent='接続エラー'}};
 $('sm-mark').onclick=()=>{navigator.geolocation.getCurrentPosition(async pos=>{const la=pos.coords.latitude,ln=pos.coords.longitude;try{const added=await rpc('add_marker',{p:pass,n:$('sm-name').value,la,ln,c:cell(la,ln)});if(added&&added.id){const mine=JSON.parse(localStorage.getItem('sm-mine')||'[]');mine.push(added.id);localStorage.setItem('sm-mine',JSON.stringify(mine))}$('sm-msg').textContent='マーキングしました '+cell(la,ln);await refresh();collapse()}catch(e){$('sm-msg').textContent='保存エラー'}},()=>{$('sm-msg').textContent='位置情報が許可されていません'})};
-</script></body>
+</script><div id="adslot" style="position:fixed;left:8px;bottom:8px;z-index:9997;background:rgba(255,255,255,.92);color:#333;padding:8px 10px;border-radius:8px;font:12px sans-serif;max-width:220px">
+<span style="color:#888">広告</span> <b>パラグライダーメーカー広告枠（試作）</b><br>ここに期間共通の広告が入ります
+<button onclick="document.getElementById('adslot').style.display='none'" style="float:right">×</button></div>
+</body>
 </html>
